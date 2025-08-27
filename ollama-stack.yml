@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  ollama-1:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data_1:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_ORIGINS=*
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          memory: 16G
+        reservations:
+          memory: 12G
+    networks:
+      - ollama_network
+    command: >
+      sh -c "ollama serve"
+
+  ollama-2:
+    image: ollama/ollama:latest
+    ports:
+      - "11435:11434"
+    volumes:
+      - ollama_data_2:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_ORIGINS=*
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == worker
+      resources:
+        limits:
+          memory: 16G
+        reservations:
+          memory: 12G
+    networks:
+      - ollama_network
+    command: >
+      sh -c "ollama serve"
+
+  load-balancer:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    configs:
+      - source: nginx_config
+        target: /etc/nginx/nginx.conf
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+    networks:
+      - ollama_network
+    depends_on:
+      - ollama-1
+      - ollama-2
+
+volumes:
+  ollama_data_1:
+  ollama_data_2:
+
+networks:
+  ollama_network:
+    driver: overlay
+    attachable: true
+
+configs:
+  nginx_config:
+    external: true
